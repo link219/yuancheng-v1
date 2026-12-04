@@ -1,0 +1,32 @@
+# Build outputs & binaries
+bin/
+dist/
+*.exe
+*.exe.gz
+*.apk
+*.aab
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Local configs & secrets
+client_config.json
+local.properties
+.autostart_disabled
+
+# Android build & large offline model (downloadable via README instructions)
+android-client/.gradle/
+android-client/build/
+android-client/app/build/
+android-client/app/src/main/assets/model-cn/
+
+# Large embedded FFmpeg binary (reproducible via README instructions)
+windows-client/internal/capture/ffmpeg.exe.gz
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

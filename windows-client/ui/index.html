@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>个人远控 V1.0</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --sidebar: #f0f3f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #e0ecff;
+      --ok: #16a34a;
+      --ok-bg: #dcfce7;
+      --err: #dc2626;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+
+    /* Dashboard Shell */
+    #dashboard { display: flex; flex-direction: column; width: 100%; height: 100%; }
+    .titlebar {
+      height: 48px; background: #ffffff; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+    .brand-icon {
+      width: 24px; height: 24px; border-radius: 6px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px;
+    }
+    .status-pill {
+      font-size: 11px; padding: 3px 10px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary); font-weight: 600;
+    }
+    .status-pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .top-actions { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+    .icon-btn {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    }
+    .icon-btn:hover { background: #f8fafc; }
+
+    .body { flex: 1; display: flex; overflow: hidden; }
+    .sidebar {
+      width: 240px; background: var(--sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 12px 10px;
+    }
+    .side-header {
+      font-size: 12px; font-weight: 600; color: var(--muted);
+      padding: 6px 10px 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .dev-list { flex: 1; overflow-y: auto; }
+    .dev-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 10px; border-radius: 8px; cursor: pointer; margin-bottom: 3px;
+      font-size: 13px; color: var(--text);
+    }
+    .dev-row:hover { background: #e6ebf4; }
+    .dev-row.active { background: #ffffff; box-shadow: 0 1px 4px rgba(15,23,42,0.06); font-weight: 600; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
+    .dot.on { background: var(--ok); }
+    .dev-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dev-os-icon {
+      width: 20px; height: 20px; border-radius: 5px; background: #dbeafe; color: #2563eb;
+      display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0;
+    }
+    .dev-row.offline .dev-os-icon { background: #e2e8f0; color: #94a3b8; }
+    .dev-row.offline .dev-name { color: var(--muted); }
+    .side-footer {
+      border-top: 1px solid var(--border); padding-top: 10px; margin-top: 8px;
+    }
+
+    /* Main Panel */
+    .main-panel {
+      flex: 1; background: #ffffff; padding: 28px 36px; overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .online-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #f1f5f9; color: var(--muted);
+    }
+    .online-tag.on { background: var(--ok-bg); color: var(--ok); }
+    .detail-title { font-size: 22px; font-weight: 700; }
+    .detail-sub { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+    /* Hero Desktop Card */
+    .hero-card {
+      width: 100%; height: 240px; border-radius: 14px;
+      position: relative; overflow: hidden; cursor: pointer;
+      background:
+        radial-gradient(circle at 52% 45%, #60a5fa 0%, #2563eb 36%, #1e40af 70%, #1e3a8a 100%);
+      box-shadow: 0 14px 30px rgba(37,99,235,0.22);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hero-card:hover { transform: translateY(-2px); box-shadow: 0 18px 36px rgba(37,99,235,0.28); }
+    .hero-card.disabled { filter: grayscale(0.85); opacity: 0.65; cursor: not-allowed; transform: none; }
+    .hero-bloom {
+      position: absolute; width: 300px; height: 300px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(147,197,253,0.55) 0%, rgba(59,130,246,0.12) 60%, transparent 75%);
+      pointer-events: none;
+    }
+    .hero-btn {
+      position: relative; z-index: 2; padding: 11px 28px; border-radius: 999px;
+      background: rgba(15,23,42,0.38); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.35); color: #ffffff;
+      font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
+    }
+
+    /* Action Bar */
+    .action-strip {
+      width: 100%; margin-top: 14px;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+      display: flex; align-items: center; padding: 10px 12px; gap: 6px;
+    }
+    .act-btn {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 10px; border-radius: 8px; border: none; background: transparent;
+      color: var(--text); font-size: 13px; cursor: pointer;
+    }
+    .act-btn:hover { background: #e2e8f0; }
+    .act-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+    .info-box {
+      width: 100%; margin-top: 16px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+      background: #ffffff; font-size: 13px;
+    }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-top: 10px; color: var(--muted); }
+    .info-grid b { color: var(--text); font-weight: 600; }
+
+    /* Diagnostics Modal/Panel */
+    .diag-box {
+      width: 100%; margin-top: 14px;
+      background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 14px 16px;
+      font-size: 12px; max-height: 210px; overflow-y: auto; display: none;
+    }
+    .diag-box.show { display: block; }
+
+    /* Remote Fullscreen Viewer */
+    #remote-view {
+      display: none; position: fixed; inset: 0; background: #000; z-index: 50;
+      flex-direction: column;
+    }
+    #remote-view.active { display: flex; }
+    #screen { width: 100%; height: 100%; object-fit: contain; outline: none; }
+    .remote-hud {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.85); color: #fff; border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 999px; padding: 6px 14px; display: flex; gap: 12px; align-items: center;
+      font-size: 12px; z-index: 60;
+    }
+    .hud-sel { background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+    .hud-btn { border: none; border-radius: 999px; padding: 4px 12px; font-size: 12px; color: #fff; background: #334155; cursor: pointer; }
+    .hud-btn.danger { background: #dc2626; }
+  </style>
+</head>
+<body>
+  <div id="dashboard">
+    <div class="titlebar">
+      <div class="brand">
+        <div class="brand-icon">远</div>
+        <span>个人远控 V1.0</span>
+        <span class="status-pill" id="state-badge">OFFLINE</span>
+      </div>
+      <div class="top-actions">
+        <span id="path-badge">P2P 直连 · 严禁中继</span>
+        <button class="icon-btn" id="btn-account">👤 <span id="acc-name">owner</span></button>
+        <button class="icon-btn" id="btn-toggle-diag">连接诊断</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="sidebar">
+        <div class="side-header">
+          <span>我的设备</span>
+          <span id="dev-count">0</span>
+        </div>
+        <div class="dev-list" id="dev-list"></div>
+        <div class="side-footer">
+          <div class="dev-row" id="btn-settings">
+            <span class="dev-os-icon" style="background:#e2e8f0;color:#475569;">⚙</span>
+            <span class="dev-name">设置与诊断</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-panel" id="main-panel">
+        <div class="detail-head">
+          <span class="online-tag" id="sel-online"><span class="dot"></span> 离线</span>
+          <span class="detail-title" id="sel-name">请选择设备</span>
+          <span class="detail-sub" id="sel-meta"></span>
+        </div>
+
+        <div class="hero-card" id="hero-connect">
+          <div class="hero-bloom"></div>
+          <div class="hero-btn" id="hero-btn-text">进入桌面 →</div>
+        </div>
+
+        <div class="action-strip">
+          <button class="act-btn" id="btn-view-only">👁 观看模式: 关</button>
+          <button class="act-btn" id="btn-quality-preset">🎞 画质: 2K 60FPS</button>
+          <button class="act-btn" id="btn-panel-diag">📊 连接时间线</button>
+        </div>
+
+        <div class="info-box">
+          <strong>设备网络与安全信息（仅同账号授权设备可见）</strong>
+          <div class="info-grid" id="sel-info-grid">
+            <div>设备 ID: <b id="info-id">--</b></div>
+            <div>操作系统: <b id="info-os">--</b></div>
+            <div>网络类型: <b id="info-net">--</b></div>
+            <div>IPv4 / IPv6: <b id="info-ipstack">--</b></div>
+          </div>
+        </div>
+
+        <div class="diag-box" id="diag-box">
+          <div style="margin-bottom:6px;font-weight:600;color:#93c5fd;">11 态连接状态时间线</div>
+          <div id="timeline"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Login / Register Modal -->
+  <div id="auth-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:80;align-items:center;justify-content:center;">
+    <div style="width:360px;background:#fff;border-radius:14px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <strong style="font-size:16px;" id="auth-modal-title">账号登录</strong>
+        <button class="icon-btn" id="btn-close-auth">✕</button>
+      </div>
+      <div id="profile-pane" style="display:none;text-align:center;padding:8px 0;">
+        <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">👤</div>
+        <div style="font-size:18px;font-weight:700;" id="profile-user">--</div>
+        <div style="margin:8px 0 18px;"><span class="online-tag on" id="profile-status"><span class="dot on"></span> 已登录 · 在线</span></div>
+        <div style="display:flex;gap:10px;">
+          <button id="btn-switch-acc" style="flex:1;padding:9px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer;">切换账号</button>
+          <button id="btn-logout-acc" style="flex:1;padding:9px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:var(--err);font-weight:600;cursor:pointer;">退出登录</button>
+        </div>
+      </div>
+      <div id="login-pane">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">登录后仅显示并控制当前用户名下的设备</div>
+        <input id="auth-user" placeholder="用户名" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;font-size:13px;" />
+        <input id="auth-pass" type="password" placeholder="密码" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;font-size:13px;" />
+        <div id="auth-err" style="color:var(--err);font-size:12px;min-height:18px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button id="btn-do-login" style="flex:1;padding:9px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer;">登录</button>
+          <button id="btn-goto-reg" style="flex:1;padding:9px;border:1px solid var(--border);border-radius:8px;background:#f8fafc;color:var(--text);font-weight:600;cursor:pointer;">注册新账号</button>
+        </div>
+      </div>
+      <div id="reg-pane" style="display:none;">
+        <input id="reg-user" placeholder="用户名（至少2位）" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;font-size:13px;" />
+        <input id="reg-pass1" type="password" placeholder="密码（至少4位）" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;font-size:13px;" />
+        <input id="reg-pass2" type="password" placeholder="请再次输入密码确认" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;font-size:13px;" />
+        <div id="reg-err" style="color:var(--err);font-size:12px;min-height:18px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button id="btn-do-reg" style="flex:1;padding:9px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer;">立即注册</button>
+          <button id="btn-back-login" style="flex:1;padding:9px;border:1px solid var(--border);border-radius:8px;background:#f8fafc;color:var(--text);font-weight:600;cursor:pointer;">返回登录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="remote-view">
+    <div class="remote-hud">
+      <span id="hud-peer">远控中</span>
+      <span id="stats-net">0 FPS · 0.0 Mbps · RTT -- ms</span>
+      <span id="stats-dec" style="color:#86efac;">硬解: 0 FPS</span>
+      <select class="hud-sel" id="quality-sel">
+        <option value="2560,1440,60,22">原画 2K · 60FPS</option>
+        <option value="1920,1080,60,18">高清 1080P · 60FPS</option>
+        <option value="1280,720,60,8">流畅 720P · 60FPS</option>
+      </select>
+      <button class="hud-btn" id="btn-win-transfer">📁 传输</button>
+      <button class="hud-btn" id="btn-fullscreen">全屏</button>
+      <button class="hud-btn danger" id="btn-disconnect">退出远控</button>
+    </div>
+    <div id="win-transfer-drawer" style="display:none;position:absolute;top:52px;right:16px;width:420px;max-height:78vh;background:rgba(15,23,42,0.95);color:#f1f5f9;border:1px solid #334155;border-radius:14px;padding:16px;z-index:70;flex-direction:column;gap:10px;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:14px;">📁 P2P 文件与文件夹直传（免压缩）</strong>
+        <button class="hud-btn" id="btn-close-wt">✕</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <label class="hud-btn" style="flex:1;text-align:center;background:#2563EB;">发送文件<input id="wt-files" type="file" multiple style="display:none;" /></label>
+        <label class="hud-btn" style="flex:1;text-align:center;background:#2563EB;">发送整个文件夹<input id="wt-folder" type="file" webkitdirectory multiple style="display:none;" /></label>
+      </div>
+      <div id="wt-progress" style="color:#93c5fd;min-height:18px;">就绪（接收文件保存在 下载\YuanCheng）</div>
+      <div style="display:flex;gap:6px;">
+        <input id="wt-remote-path" placeholder="远程电脑路径（留空默认桌面）" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px;" />
+        <button class="hud-btn" id="wt-btn-ls">浏览</button>
+      </div>
+      <div id="wt-dir-list" style="max-height:240px;overflow-y:auto;border:1px solid #334155;border-radius:8px;padding:6px;"></div>
+    </div>
+    <canvas id="screen" tabindex="0"></canvas>
+  </div>
+
+<script>
+try { window.resizeTo(960, 600); } catch {}
+const ws = new WebSocket(`ws://${location.host}/local-ws`);
+ws.binaryType = "arraybuffer";
+
+let devices = [];
+let selectedDeviceId = null;
+let viewOnly = false;
+
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+let decoder = null;
+let decodedFrames = 0;
+let lastDecTick = performance.now();
+let tsCounter = 0;
+let waitingForKey = true;
+
+function isIDR(buf) {
+  for (let i = 0; i < buf.length - 4; i++) {
+    if (buf[i] === 0 && buf[i+1] === 0 && buf[i+2] === 0 && buf[i+3] === 1) {
+      const nal = buf[i+4] & 0x1F;
+      if (nal === 5 || nal === 7) return true;
+    }
+  }
+  return false;
+}
+
+function initDecoder() {
+  if (!("VideoDecoder" in window)) return;
+  decoder = new VideoDecoder({
+    output: (frame) => {
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+        canvas.width = frame.displayWidth;
+        canvas.height = frame.displayHeight;
+      }
+      ctx.drawImage(frame, 0, 0);
+      frame.close();
+      decodedFrames++;
+      const now = performance.now();
+      if (now - lastDecTick >= 1000) {
+        const fps = Math.round((decodedFrames * 1000) / (now - lastDecTick));
+        decodedFrames = 0;
+        lastDecTick = now;
+        document.getElementById("stats-dec").textContent = `硬解: ${fps} FPS (${canvas.width}x${canvas.height})`;
+      }
+    },
+    error: () => { waitingForKey = true; }
+  });
+  decoder.configure({ codec: "avc1.42E01F", optimizeForLatency: true, hardwareAcceleration: "prefer-hardware" });
+}
+initDecoder();
+
+function renderDeviceList() {
+  const listEl = document.getElementById("dev-list");
+  document.getElementById("dev-count").textContent = devices.length;
+  listEl.innerHTML = "";
+  if (!selectedDeviceId && devices.length > 0) {
+    selectedDeviceId = (devices.find(d => !d.isSelf && d.online) || devices[0]).deviceId;
+  }
+  devices.forEach(d => {
+    const row = document.createElement("div");
+    row.className = "dev-row" + (d.deviceId === selectedDeviceId ? " active" : "") + (d.online ? "" : " offline");
+    const icon = d.deviceType === "android" ? "📱" : "⊞";
+    row.innerHTML = `
+      <span class="dot ${d.online ? "on" : ""}"></span>
+      <span class="dev-os-icon">${icon}</span>
+      <span class="dev-name">${d.deviceName}${d.isSelf ? " (本机)" : ""}</span>
+    `;
+    row.onclick = () => {
+      selectedDeviceId = d.deviceId;
+      renderDeviceList();
+      renderSelectedDetail();
+    };
+    listEl.appendChild(row);
+  });
+  renderSelectedDetail();
+}
+
+function renderSelectedDetail() {
+  const d = devices.find(x => x.deviceId === selectedDeviceId);
+  if (!d) return;
+  const tag = document.getElementById("sel-online");
+  tag.className = "online-tag" + (d.online ? " on" : "");
+  tag.innerHTML = `<span class="dot ${d.online ? "on" : ""}"></span> ${d.online ? "在线" : "离线"}`;
+  document.getElementById("sel-name").textContent = d.deviceName + (d.isSelf ? " (本机)" : "");
+  document.getElementById("sel-meta").textContent = d.isSelf ? "当前正在运行的电脑" : (d.online ? "可发起 P2P 直连" : "设备离线");
+
+  document.getElementById("info-id").textContent = d.deviceId;
+  document.getElementById("info-os").textContent = d.os || "--";
+  document.getElementById("info-net").textContent = d.networkType || "--";
+  document.getElementById("info-ipstack").textContent = `IPv4:${d.ipv4Available ? "可用" : "无"} / IPv6:${d.ipv6Available ? "可用" : "无"}`;
+
+  const hero = document.getElementById("hero-connect");
+  const btnText = document.getElementById("hero-btn-text");
+  if (d.isSelf) {
+    hero.classList.add("disabled");
+    btnText.textContent = "本机在线等待被控";
+  } else if (!d.online) {
+    hero.classList.add("disabled");
+    btnText.textContent = "设备当前离线";
+  } else {
+    hero.classList.remove("disabled");
+    btnText.textContent = "进入桌面 →";
+  }
+}
+
+document.getElementById("hero-connect").onclick = () => {
+  const d = devices.find(x => x.deviceId === selectedDeviceId);
+  if (!d || d.isSelf || !d.online) return;
+  waitingForKey = true;
+  document.getElementById("hud-peer").textContent = d.deviceName;
+  document.getElementById("remote-view").classList.add("active");
+  ws.send(JSON.stringify({ type: "connect", targetDeviceId: d.deviceId }));
+};
+
+document.getElementById("btn-disconnect").onclick = () => {
+  ws.send(JSON.stringify({ type: "disconnect" }));
+  document.getElementById("remote-view").classList.remove("active");
+};
+
+document.getElementById("btn-view-only").onclick = (e) => {
+  viewOnly = !viewOnly;
+  e.target.textContent = viewOnly ? "👁 观看模式: 开" : "👁 观看模式: 关";
+  e.target.classList.toggle("active", viewOnly);
+};
+
+const qualityPresets = [
+  { label: "🎞 画质: 2K 60FPS", val: "2560,1440,60,22" },
+  { label: "🎞 画质: 1080P 60FPS", val: "1920,1080,60,18" },
+  { label: "🎞 画质: 720P 60FPS", val: "1280,720,60,8" },
+];
+let qualityIdx = 0;
+document.getElementById("btn-quality-preset").onclick = (e) => {
+  qualityIdx = (qualityIdx + 1) % qualityPresets.length;
+  const p = qualityPresets[qualityIdx];
+  e.target.textContent = p.label;
+  document.getElementById("quality-sel").value = p.val;
+  const [w, h, fps, br] = p.val.split(",").map(Number);
+  ws.send(JSON.stringify({ type: "control", payload: { type: "quality", width: w, height: h, fps, bitrate: br } }));
+};
+
+document.getElementById("btn-toggle-diag").onclick = () => document.getElementById("diag-box").classList.toggle("show");
+let pendingWinReg = false;
+let currentWinUser = "";
+document.getElementById("btn-account").onclick = () => {
+  document.getElementById("auth-err").textContent = "";
+  document.getElementById("reg-err").textContent = "";
+  if (currentWinUser) {
+    document.getElementById("profile-user").textContent = currentWinUser;
+    document.getElementById("profile-pane").style.display = "block";
+    document.getElementById("login-pane").style.display = "none";
+    document.getElementById("reg-pane").style.display = "none";
+    document.getElementById("auth-modal-title").textContent = "账号状态";
+  } else {
+    document.getElementById("profile-pane").style.display = "none";
+    document.getElementById("login-pane").style.display = "block";
+    document.getElementById("reg-pane").style.display = "none";
+    document.getElementById("auth-modal-title").textContent = "账号登录";
+  }
+  document.getElementById("auth-modal").style.display = "flex";
+};
+document.getElementById("btn-switch-acc").onclick = () => {
+  document.getElementById("profile-pane").style.display = "none";
+  document.getElementById("login-pane").style.display = "block";
+  document.getElementById("auth-modal-title").textContent = "切换账号";
+};
+document.getElementById("btn-logout-acc").onclick = () => {
+  currentWinUser = "";
+  ws.send(JSON.stringify({ type: "logout" }));
+  document.getElementById("profile-pane").style.display = "none";
+  document.getElementById("login-pane").style.display = "block";
+  document.getElementById("auth-modal-title").textContent = "账号登录";
+};
+document.getElementById("btn-close-auth").onclick = () => {
+  document.getElementById("auth-modal").style.display = "none";
+};
+document.getElementById("btn-goto-reg").onclick = () => {
+  document.getElementById("profile-pane").style.display = "none";
+  document.getElementById("login-pane").style.display = "none";
+  document.getElementById("reg-pane").style.display = "block";
+  document.getElementById("auth-modal-title").textContent = "注册新账号";
+};
+document.getElementById("btn-back-login").onclick = () => {
+  document.getElementById("reg-pane").style.display = "none";
+  document.getElementById("login-pane").style.display = "block";
+  document.getElementById("auth-modal-title").textContent = "账号登录";
+};
+document.getElementById("btn-do-login").onclick = () => {
+  pendingWinReg = false;
+  ws.send(JSON.stringify({ type: "auth", mode: "login", username: document.getElementById("auth-user").value.trim(), password: document.getElementById("auth-pass").value }));
+};
+document.getElementById("btn-do-reg").onclick = () => {
+  const u = document.getElementById("reg-user").value.trim();
+  const p1 = document.getElementById("reg-pass1").value;
+  const p2 = document.getElementById("reg-pass2").value;
+  if (p1 !== p2) {
+    document.getElementById("reg-err").textContent = "两次输入的密码不一致";
+    return;
+  }
+  pendingWinReg = true;
+  ws.send(JSON.stringify({ type: "auth", mode: "register", username: u, password: p1 }));
+};
+document.getElementById("btn-panel-diag").onclick = () => document.getElementById("diag-box").classList.toggle("show");
+document.getElementById("btn-settings").onclick = () => document.getElementById("diag-box").classList.toggle("show");
+document.getElementById("btn-fullscreen").onclick = () => document.getElementById("remote-view").requestFullscreen?.();
+document.getElementById("btn-win-transfer").onclick = () => {
+  const d = document.getElementById("win-transfer-drawer");
+  d.style.display = d.style.display === "flex" ? "none" : "flex";
+  if (d.style.display === "flex") {
+    ws.send(JSON.stringify({ type: "transfer_ls", path: document.getElementById("wt-remote-path").value }));
+  }
+};
+document.getElementById("btn-close-wt").onclick = () => {
+  document.getElementById("win-transfer-drawer").style.display = "none";
+};
+document.getElementById("wt-btn-ls").onclick = () => {
+  ws.send(JSON.stringify({ type: "transfer_ls", path: document.getElementById("wt-remote-path").value }));
+};
+async function uploadFileList(fileList) {
+  const prog = document.getElementById("wt-progress");
+  for (let i = 0; i < fileList.length; i++) {
+    const f = fileList[i];
+    const rel = f.webkitRelativePath || f.name;
+    prog.textContent = `正在发送 (${i+1}/${fileList.length}): ${rel}`;
+    await fetch(`/api/local-upload?relPath=${encodeURIComponent(rel)}`, { method: "POST", body: f });
+  }
+  prog.textContent = `全部发送完成（共 ${fileList.length} 个文件）`;
+}
+document.getElementById("wt-files").onchange = (e) => { if (e.target.files.length) uploadFileList(e.target.files); };
+document.getElementById("wt-folder").onchange = (e) => { if (e.target.files.length) uploadFileList(e.target.files); };
+document.getElementById("quality-sel").onchange = (e) => {
+  const [w, h, fps, br] = e.target.value.split(",").map(Number);
+  ws.send(JSON.stringify({ type: "control", payload: { type: "quality", width: w, height: h, fps, bitrate: br } }));
+};
+
+ws.onmessage = (ev) => {
+  if (ev.data instanceof ArrayBuffer) {
+    const u8 = new Uint8Array(ev.data);
+    const key = isIDR(u8);
+    if (waitingForKey && !key) return;
+    waitingForKey = false;
+    if (decoder && decoder.state === "configured") {
+      tsCounter += 16666;
+      decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: tsCounter, data: u8 }));
+    }
+    return;
+  }
+  const msg = JSON.parse(ev.data);
+  if (msg.type === "account") {
+    currentWinUser = msg.username || "";
+    document.getElementById("acc-name").textContent = currentWinUser || "未登录";
+    document.getElementById("auth-user").value = currentWinUser;
+    if (!currentWinUser) {
+      document.getElementById("profile-pane").style.display = "none";
+      document.getElementById("login-pane").style.display = "block";
+      document.getElementById("auth-modal-title").textContent = "账号登录";
+      document.getElementById("auth-modal").style.display = "flex";
+    }
+  } else if (msg.type === "auth_result") {
+    if (msg.ok) {
+      currentWinUser = msg.username || "";
+      document.getElementById("acc-name").textContent = currentWinUser;
+      document.getElementById("auth-modal").style.display = "none";
+      if (pendingWinReg) {
+        pendingWinReg = false;
+        alert("注册成功！账号 " + msg.username + " 已自动登录。");
+      }
+    } else {
+      pendingWinReg = false;
+      document.getElementById("auth-err").textContent = msg.error || "操作失败";
+      document.getElementById("reg-err").textContent = msg.error || "注册失败";
+    }
+  } else if (msg.type === "devices") {
+    devices = msg.devices || [];
+    renderDeviceList();
+  } else if (msg.type === "state") {
+    const cur = msg.tracker.current;
+    const badge = document.getElementById("state-badge");
+    badge.textContent = cur;
+    badge.className = "status-pill " + (cur === "ONLINE" || cur === "STREAMING" || cur === "P2P_CONNECTED" ? "ok" : "");
+    const tl = document.getElementById("timeline");
+    tl.innerHTML = (msg.tracker.history || []).map(h =>
+      `<div><b>${h.state}</b> (${h.durationMs}ms) ${h.errorCode ? `[Err:${h.errorCode}]` : ""} - ${h.detail || ""}</div>`
+    ).join("");
+    tl.scrollTop = tl.scrollHeight;
+    if (cur === "ONLINE" || cur === "DISCONNECTED" || cur === "FAILED") {
+      document.getElementById("remote-view").classList.remove("active");
+    }
+  } else if (msg.type === "telemetry") {
+    const t = msg.telemetry;
+    document.getElementById("stats-net").textContent =
+      `${t.role === "host" ? "推流" : "接收"}: ${t.actualFps.toFixed(0)} FPS · ${t.bitrateMbps.toFixed(2)} Mbps · RTT ${t.rttMs.toFixed(1)} ms · ${t.encoder}`;
+    if (t.selectedPath) {
+      document.getElementById("path-badge").textContent = t.selectedPath + " (直连零中继)";
+    }
+  } else if (msg.type === "diagnostic") {
+    alert("连接失败 [" + msg.diagnostic.errorCode + "]: " + (msg.diagnostic.suggestedAction || ""));
+  } else if (msg.type === "transfer_progress") {
+    const p = msg.progress;
+    const pct = p.totalBytes > 0 ? Math.round((p.doneBytes * 100) / p.totalBytes) : 100;
+    document.getElementById("wt-progress").textContent = `${p.direction === "send" ? "发送" : "接收"}: ${p.relPath} (${pct}%)`;
+  } else if (msg.type === "transfer_ls") {
+    document.getElementById("wt-remote-path").value = msg.path || "";
+    const box = document.getElementById("wt-dir-list");
+    box.innerHTML = "";
+    (msg.entries || []).forEach(ent => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:5px 4px;border-bottom:1px solid #1e293b;";
+      const nameBtn = document.createElement("span");
+      nameBtn.textContent = (ent.isDir ? "📁 " : "📄 ") + ent.name;
+      nameBtn.style.cursor = "pointer";
+      if (ent.isDir) {
+        nameBtn.onclick = () => {
+          document.getElementById("wt-remote-path").value = ent.path;
+          ws.send(JSON.stringify({ type: "transfer_ls", path: ent.path }));
+        };
+      }
+      const dlBtn = document.createElement("button");
+      dlBtn.className = "hud-btn";
+      dlBtn.textContent = ent.isDir ? "下载文件夹" : "下载";
+      dlBtn.onclick = () => ws.send(JSON.stringify({ type: "transfer_pull", path: ent.path, isDir: ent.isDir }));
+      row.appendChild(nameBtn);
+      row.appendChild(dlBtn);
+      box.appendChild(row);
+    });
+  }
+};
+
+function sendControl(payload) {
+  if (!viewOnly && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "control", payload }));
+  }
+}
+
+function normCoords(e) {
+  const r = canvas.getBoundingClientRect();
+  const cw = canvas.width || 1920, ch = canvas.height || 1080;
+  const scale = Math.min(r.width / cw, r.height / ch);
+  const rw = cw * scale, rh = ch * scale;
+  const left = r.left + (r.width - rw) / 2;
+  const top = r.top + (r.height - rh) / 2;
+  return {
+    x: Math.max(0, Math.min(1, (e.clientX - left) / rw)),
+    y: Math.max(0, Math.min(1, (e.clientY - top) / rh)),
+  };
+}
+
+canvas.addEventListener("mousemove", e => { const p = normCoords(e); sendControl({ action: "mouse_move", x: p.x, y: p.y }); });
+canvas.addEventListener("mousedown", e => {
+  canvas.focus();
+  const p = normCoords(e);
+  sendControl({ action: "mouse_down", button: e.button === 2 ? "right" : (e.button === 1 ? "middle" : "left"), x: p.x, y: p.y });
+});
+canvas.addEventListener("mouseup", e => {
+  const p = normCoords(e);
+  sendControl({ action: "mouse_up", button: e.button === 2 ? "right" : (e.button === 1 ? "middle" : "left"), x: p.x, y: p.y });
+});
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("wheel", e => { e.preventDefault(); sendControl({ action: "mouse_wheel", delta: Math.round(-e.deltaY) }); }, { passive: false });
+canvas.addEventListener("keydown", e => {
+  e.preventDefault();
+  const mods = [];
+  if (e.ctrlKey) mods.push("ctrl");
+  if (e.altKey) mods.push("alt");
+  if (e.shiftKey) mods.push("shift");
+  if (mods.length > 0 && !["Control","Alt","Shift"].includes(e.key)) {
+    sendControl({ action: "key_combo", keys: [...mods, e.key] });
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey) {
+    sendControl({ action: "type_text", text: e.key });
+  } else {
+    sendControl({ action: "key_tap", key: e.key });
+  }
+});
+</script>
+</body>
+</html>

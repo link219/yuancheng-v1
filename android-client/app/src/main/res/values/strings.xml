@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_service_desc">允许同账号电脑或手机通过 P2P 远程点击、滑动与输入文字控制本机</string>
+</resources>
