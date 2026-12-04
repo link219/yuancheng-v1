@@ -145,4 +145,4 @@ nohup ./signaling-server-linux-amd64 \
 
 ## 开源协议
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目基于 [GNU GPL-3.0 License](LICENSE) 开源（任何基于本项目的二次开发与分发必须同样保持开源）。
